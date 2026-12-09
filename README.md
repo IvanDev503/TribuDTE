@@ -74,6 +74,11 @@ por WhatsApp y la certificación guiada ante Hacienda.
 - **Auditoría y límites.** Cada cambio queda registrado, y cada clave de API tiene 120 peticiones por
   minuto.
 
+## Alcances actuales de TribuDTE (Backend + Panel Web)
+
+- **Núcleo API y Workers (`server/`)**: ejecutándose sobre Cloudflare Workers / Wrangler (`D1` SQLite con 14 migraciones aplicadas, Better Auth multi-organización, firma JWS RS512, bóveda AES-256-GCM para `.crt` y credenciales MH, simulador MH local `MH_SIMULADO=1` y transición directa a Pruebas `00` / Producción `01`).
+- **Panel Web (`tribudte-web`)**: interfaz BFF en Next.js con módulos separados de **Facturación DTE** (`01`, `03`, `05`, `06`, `14`), **Documentos emitidos** (PDF, visor/descarga JSON, envío por correo a múltiples destinatarios, invalidación y contingencias), **Clientes**, **Productos**, **Sucursales y Cajas** (`M001`/`P001`), **Auditoría y F-07** (CSV + claves API), **Equipo y Perfiles** (multi-empresa) y **Emisor y MH**, con tour guiado interactivo y alertas en tiempo real.
+
 | Una factura, como la dibuja el SDK                                                                                         | Tu agente, conectado con un comando                                                                                     |
 | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | ![El PDF de una factura de prueba: emisor, receptor, ítems, IVA y el código QR de Hacienda](docs/imagenes/factura-pdf.png) | ![La página MCP y CLI de Open Factura Cloud: inicia sesión, conecta tus agentes, pruébalo](docs/imagenes/panel-mcp.png) |
