@@ -248,3 +248,4 @@ son MIT, para integrarlos en cualquier sistema. Copyright (C) 2026 Xavier Benavi
 
 Los esquemas JSON y catálogos incluidos en el SDK son publicaciones oficiales del Ministerio de
 Hacienda de El Salvador. Open Factura no está afiliado ni respaldado por el Ministerio de Hacienda.
+# TribuDTE
