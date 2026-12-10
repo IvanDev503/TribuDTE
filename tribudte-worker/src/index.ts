@@ -109,10 +109,14 @@ const extension: Extension = {
     router.get("/marca", async (c) => {
       exigir(c.var.ctx, "emisor:read");
       await ensureMarcaTable(c.env.DB);
-      const marca = await c.env.DB.prepare("SELECT logo_type FROM tribudte_marca WHERE organization_id = ?1")
+      const marca = await c.env.DB.prepare("SELECT logo_type, logo_base64 FROM tribudte_marca WHERE organization_id = ?1")
         .bind(c.var.ctx.actor.organizationId)
-        .first<{ logo_type: string | null }>();
-      return c.json({ logo: marca?.logo_type ? { disponible: true, tipo: marca.logo_type } : null });
+        .first<{ logo_type: "png" | "jpg" | null; logo_base64: string | null }>();
+      return c.json({
+        logo: marca?.logo_type && marca.logo_base64
+          ? { disponible: true, tipo: marca.logo_type, dataUrl: `data:image/${marca.logo_type === "jpg" ? "jpeg" : "png"};base64,${marca.logo_base64}` }
+          : null,
+      });
     });
     router.put("/marca/logo", async (c) => {
       exigir(c.var.ctx, "emisor:write");
@@ -130,7 +134,7 @@ const extension: Extension = {
         ON CONFLICT(organization_id) DO UPDATE SET logo_base64 = excluded.logo_base64, logo_type = excluded.logo_type, updated_at = excluded.updated_at`)
         .bind(c.var.ctx.actor.organizationId, logo.base64, logo.type, Date.now())
         .run();
-      return c.json({ ok: true, logo: { disponible: true, tipo: logo.type } });
+      return c.json({ ok: true, logo: { disponible: true, tipo: logo.type, dataUrl: `data:image/${logo.type === "jpg" ? "jpeg" : "png"};base64,${logo.base64}` } });
     });
     router.delete("/marca/logo", async (c) => {
       exigir(c.var.ctx, "emisor:write");
