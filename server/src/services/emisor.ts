@@ -7,7 +7,7 @@ import {
   type Persona,
   verificarClaveCertificado,
 } from '@openfactura/dte'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, gt } from 'drizzle-orm'
 import type {
   Ambiente,
   esquemaCredenciales,
@@ -18,7 +18,7 @@ import type {
 } from 'shared'
 import type { z } from 'zod'
 import { ambienteDeModo, type Ctx, exigir } from '../contexto'
-import { credencialMh, documento, emisor, establecimiento, puntoVenta } from '../db'
+import { correlativo, credencialMh, documento, emisor, establecimiento, puntoVenta } from '../db'
 import { aleatorioBase62, cifrar, descifrar, nuevoId, sha256Hex } from '../lib/crypto'
 import { AppError, conflicto, invalido, mensajeDe, noEncontrado } from '../lib/errors'
 import { registrar } from './auditoria'
@@ -367,6 +367,130 @@ export async function crearPuntoVenta(ctx: Ctx, datos: z.infer<typeof esquemaPun
   return listarEstablecimientos(ctx)
 }
 
+export async function actualizarPuntoVenta(
+  ctx: Ctx,
+  id: string,
+  datos: z.infer<typeof esquemaPuntoVenta>,
+) {
+  exigir(ctx, 'emisor:write')
+  const org = ctx.actor.organizationId
+  const filtro = and(eq(puntoVenta.id, id), eq(puntoVenta.organizationId, org))
+  const [actual] = await ctx.db.select().from(puntoVenta).where(filtro)
+  if (!actual) throw noEncontrado('El punto de venta')
+  const [padre] = await ctx.db
+    .select()
+    .from(establecimiento)
+    .where(and(eq(establecimiento.id, datos.establecimientoId), eq(establecimiento.organizationId, org)))
+  if (!padre) throw noEncontrado('El establecimiento')
+  try {
+    await ctx.db.update(puntoVenta).set(datos).where(filtro)
+  } catch {
+    throw conflicto(
+      'codigo_repetido',
+      `Ya existe el punto de venta ${datos.codMh} en ${padre.codMh}`,
+    )
+  }
+  await registrar(ctx, 'punto_venta.actualizar', 'punto_venta', id, { codMh: datos.codMh })
+  return listarEstablecimientos(ctx)
+}
+
+export async function cambiarEstadoEstablecimiento(ctx: Ctx, id: string, activo: boolean) {
+  exigir(ctx, 'emisor:write')
+  const org = ctx.actor.organizationId
+  const filtro = and(eq(establecimiento.id, id), eq(establecimiento.organizationId, org))
+  const [actual] = await ctx.db.select().from(establecimiento).where(filtro)
+  if (!actual) throw noEncontrado('El establecimiento')
+  await ctx.db.update(establecimiento).set({ activo }).where(filtro)
+  await registrar(ctx, 'establecimiento.estado', 'establecimiento', id, { activo })
+  return listarEstablecimientos(ctx)
+}
+
+export async function cambiarEstadoPuntoVenta(ctx: Ctx, id: string, activo: boolean) {
+  exigir(ctx, 'emisor:write')
+  const org = ctx.actor.organizationId
+  const filtro = and(eq(puntoVenta.id, id), eq(puntoVenta.organizationId, org))
+  const [actual] = await ctx.db.select().from(puntoVenta).where(filtro)
+  if (!actual) throw noEncontrado('El punto de venta')
+  await ctx.db.update(puntoVenta).set({ activo }).where(filtro)
+  await registrar(ctx, 'punto_venta.estado', 'punto_venta', id, { activo })
+  return listarEstablecimientos(ctx)
+}
+
+export async function eliminarEstablecimiento(ctx: Ctx, id: string) {
+  exigir(ctx, 'emisor:write')
+  const org = ctx.actor.organizationId
+  const filtro = and(eq(establecimiento.id, id), eq(establecimiento.organizationId, org))
+  const [actual] = await ctx.db.select().from(establecimiento).where(filtro)
+  if (!actual) throw noEncontrado('El establecimiento')
+  const [conDocs] = await ctx.db
+    .select({ ultimo: correlativo.ultimo })
+    .from(correlativo)
+    .where(
+      and(
+        eq(correlativo.organizationId, org),
+        eq(correlativo.codEstable, actual.codMh),
+        gt(correlativo.ultimo, 0),
+      ),
+    )
+    .limit(1)
+  if (conDocs) {
+    throw conflicto(
+      'establecimiento_con_documentos',
+      'Esta sucursal ya emitió documentos y no puede eliminarse por control fiscal; puedes suspenderla.',
+    )
+  }
+  await ctx.db
+    .delete(correlativo)
+    .where(and(eq(correlativo.organizationId, org), eq(correlativo.codEstable, actual.codMh)))
+  await ctx.db.delete(establecimiento).where(filtro)
+  await registrar(ctx, 'establecimiento.eliminar', 'establecimiento', id, { codMh: actual.codMh })
+  return listarEstablecimientos(ctx)
+}
+
+export async function eliminarPuntoVenta(ctx: Ctx, id: string) {
+  exigir(ctx, 'emisor:write')
+  const org = ctx.actor.organizationId
+  const filtro = and(eq(puntoVenta.id, id), eq(puntoVenta.organizationId, org))
+  const [actual] = await ctx.db.select().from(puntoVenta).where(filtro)
+  if (!actual) throw noEncontrado('El punto de venta')
+  const [padre] = await ctx.db
+    .select()
+    .from(establecimiento)
+    .where(and(eq(establecimiento.id, actual.establecimientoId), eq(establecimiento.organizationId, org)))
+  if (padre) {
+    const [conDocs] = await ctx.db
+      .select({ ultimo: correlativo.ultimo })
+      .from(correlativo)
+      .where(
+        and(
+          eq(correlativo.organizationId, org),
+          eq(correlativo.codEstable, padre.codMh),
+          eq(correlativo.codPuntoVenta, actual.codMh),
+          gt(correlativo.ultimo, 0),
+        ),
+      )
+      .limit(1)
+    if (conDocs) {
+      throw conflicto(
+        'punto_venta_con_documentos',
+        'Esta caja ya emitió documentos y no puede eliminarse por control fiscal; puedes suspenderla.',
+      )
+    }
+    await ctx.db
+      .delete(correlativo)
+      .where(
+        and(
+          eq(correlativo.organizationId, org),
+          eq(correlativo.codEstable, padre.codMh),
+          eq(correlativo.codPuntoVenta, actual.codMh),
+        ),
+      )
+  }
+  await ctx.db.delete(puntoVenta).where(filtro)
+  await registrar(ctx, 'punto_venta.eliminar', 'punto_venta', id, { codMh: actual.codMh })
+  return listarEstablecimientos(ctx)
+}
+
 // ---------------------------------------------------------------------------
 // Contexto de emisión: sólo para uso interno de los servicios de DTE.
 
@@ -401,6 +525,7 @@ export async function emisorParaDte(
 
   const establecimientos = await listarEstablecimientos(ctx)
   const puntos = establecimientos.flatMap((e) => e.puntosVenta.map((p) => ({ e, p })))
+  const activos = puntos.filter((x) => x.e.activo && x.p.activo)
   const elegido = seleccion.puntoVentaId
     ? puntos.find((x) => x.p.id === seleccion.puntoVentaId)
     : seleccion.codigos
@@ -409,11 +534,14 @@ export async function emisorParaDte(
             x.e.codMh === seleccion.codigos?.establecimiento &&
             x.p.codMh === seleccion.codigos?.puntoVenta,
         )
-      : puntos[0]
+      : (activos[0] ?? puntos[0])
   if (!elegido) {
     throw seleccion.puntoVentaId || seleccion.codigos
       ? noEncontrado('El punto de venta')
       : conflicto('sin_punto_venta', 'El emisor no tiene ningún punto de venta')
+  }
+  if (!elegido.e.activo || !elegido.p.activo) {
+    throw conflicto('punto_venta_suspendido', 'La sucursal o caja seleccionada está suspendida')
   }
 
   const { e, p } = elegido

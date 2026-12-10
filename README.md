@@ -240,6 +240,67 @@ bun run type-check
 bun run lint
 ```
 
+## TribuDTE: entorno local del panel y Worker
+
+Esta distribución utiliza dos repositorios coordinados:
+
+- `openfactura`: núcleo, API, D1, PDF y Worker.
+- `tribudte-web`: panel Next.js y rutas BFF que protegen las credenciales del navegador.
+
+### Arranque local recomendado
+
+Requisitos: Node.js `>=22.12`, Bun `>=1.4` y Wrangler `4.x`.
+
+```powershell
+# Terminal 1: panel web
+cd tribudte-web
+bun install
+bun run dev
+
+# Terminal 2: Worker local
+cd tribudte-worker
+bun install
+Copy-Item .dev.vars.example .dev.vars
+bun run dev
+```
+
+El panel queda en `http://localhost:3000` y el Worker en `http://127.0.0.1:8788`. El Worker debe ejecutarse con Node, no con `bun --bun x wrangler`: Miniflare necesita el dispatcher de `undici` para reenviar solicitudes correctamente.
+
+### Funcionalidades integradas
+
+- Registro, confirmación de correo, inicio de sesión y recuperación de contraseña.
+- Buzón local de desarrollo en `/api/dev-mailbox`; en producción se puede usar Resend o un relay SMTP.
+- Módulos de DTE, documentos, clientes, productos, sucursales/cajas, auditoría, F-07, cotizaciones, POS, inventario y equipo.
+- Tour reutilizable `SystemTourGuide`, con pasos por módulo, spotlight, responsive y persistencia en `localStorage`.
+- Identidad visual por organización: logo PNG/JPG, nombre comercial y responsable de emisión.
+- Logo y responsable visibles en la representación PDF; el JSON fiscal enviado al MH no se modifica con información visual.
+
+### Configuración del emisor y marca
+
+En el panel abre **Emisor y conexión con Hacienda**. Allí se configuran los datos fiscales, el responsable, el ambiente, las credenciales MH y el logo de la organización.
+
+El logo se guarda por organización en la tabla de extensión `tribudte_marca`, se limita a PNG/JPG de 256 KB y se incorpora al PDF mediante `Extension.opcionesPdf`. Si la emisión proviene de una sesión de usuario, el PDF muestra automáticamente su nombre como responsable; con una clave API se usa el responsable configurado en el emisor.
+
+### Recuperación de contraseña
+
+En desarrollo, `MAIL_PROVIDER=dev` guarda los enlaces en `http://localhost:3000/api/dev-mailbox`. Para correo real, configura `MAIL_PROVIDER=resend`, `RESEND_API_KEY` y `MAIL_FROM`, o `MAIL_PROVIDER=smtp-relay` con `SMTP_RELAY_URL` y `MAIL_FROM`.
+
+### Validaciones antes de continuar
+
+```powershell
+cd tribudte-web
+bunx tsc --noEmit --pretty false
+bun run build
+
+cd ..\openfactura\server
+bun run type-check
+
+cd ..\tribudte-worker
+bun run type-check
+```
+
+El endpoint de salud esperado es `GET http://127.0.0.1:8788/api/health` y debe responder `{"ok":true}`.
+
 ## Seguridad
 
 Open Factura custodia la contraseña de API del MH y la llave de firma de cada emisor. Lee

@@ -1,0 +1,6 @@
+# Copia este archivo como .dev.vars para desarrollo local.
+BETTER_AUTH_SECRET=replace-with-a-long-random-secret
+CRED_KEK_V1=replace-with-a-base64-32-byte-key
+ADMIN_TOKEN=replace-with-a-local-admin-token
+MH_SIMULADO=1
+WEBHOOKS_LOCAL=1

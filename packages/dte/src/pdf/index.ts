@@ -18,6 +18,8 @@ const LOGO_MAX_LADO = 2000
 export interface OpcionesPdf {
   /** Logo PNG o JPG del emisor. */
   logo?: { bytes: Uint8Array; tipo: 'png' | 'jpg' }
+  /** Persona responsable que se muestra en la representación gráfica. */
+  responsable?: { nombre: string; tipoDocumento?: string | null; numeroDocumento?: string | null }
   /** Nombre en el campo «Producer» de los metadatos del PDF (por defecto «Open Factura»). */
   productor?: string
 }
@@ -436,6 +438,15 @@ export async function generarPdfDte(archivo: Dte & { selloRecibido?: string | nu
       observaciones?.forEach((l, i) => texto(i ? l : `Observaciones: ${l}`, MARGEN + 6, y - 23 - i * 9.5, { tam: 7.5, color: BLANCO }))
       y -= alto + 8
     }
+  }
+
+  if (opciones.responsable?.nombre) {
+    asegurar(22)
+    banda(MARGEN, y, ANCHO, 18, rgb(0.93, 0.95, 0.96))
+    texto(`Responsable de emisión: ${opciones.responsable.nombre}`, MARGEN + 6, y - 11, { tam: 7.5, fuente: negrita })
+    const documento = [opciones.responsable.tipoDocumento, opciones.responsable.numeroDocumento].filter(Boolean).join(' · ')
+    if (documento) texto(`Documento: ${documento}`, MARGEN + ANCHO - 6, y - 11, { tam: 7.5, alinear: 'derecha' })
+    y -= 26
   }
 
   // === Responsables (extensión) ==========================================

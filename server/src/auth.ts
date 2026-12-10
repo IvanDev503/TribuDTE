@@ -6,7 +6,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import * as authSchema from './db/auth-schema'
 import type { Bindings } from './env'
 import type { CambioMiembro, CorreoCuenta, Extension } from './extensiones'
-import { confirmacionConClave, PAGINA_CONFIRMAR } from './lib/confirmacion'
+import { confirmacionConClave, PAGINA_CONFIRMAR, PAGINA_RESTABLECER } from './lib/confirmacion'
 import { amplia, puedeInvitar } from './lib/equipo'
 import { AppError } from './lib/errors'
 import { proveedorGithub, SIN_TOKENS } from './lib/github'
@@ -257,7 +257,15 @@ export function createAuth(
             RESTABLECIMIENTOS_POR_HORA,
             3600,
           )
-          if (uso.permitido) await correo('restablecer', user, url)
+          if (uso.permitido) {
+            const original = new URL(url)
+            const token =
+              original.searchParams.get('token') ??
+              original.pathname.split('/').filter(Boolean).pop()
+            const destino = new URL(PAGINA_RESTABLECER, env.APP_URL)
+            if (token) destino.searchParams.set('token', token)
+            await correo('restablecer', user, destino.href)
+          }
         },
         // Quien recupera la contraseña quizá ya no controla sus sesiones abiertas: se cierran todas.
         revokeSessionsOnPasswordReset: true,

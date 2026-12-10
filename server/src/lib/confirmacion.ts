@@ -15,6 +15,9 @@ export const INTENTOS_DE_CLAVE_POR_HORA = 5
 /** Página del panel a la que lleva el enlace del correo «Confirma tu correo». */
 export const PAGINA_CONFIRMAR = '/auth/confirmar'
 
+/** PÃ¡gina del panel a la que lleva el enlace del correo de recuperaciÃ³n. */
+export const PAGINA_RESTABLECER = '/auth/restablecer'
+
 /**
  * `POST /api/auth/confirmar-correo`: segundo paso de la confirmación del correo. El enlace del correo
  * sólo prueba que quien lo abre controla el buzón; no basta para entrar, porque la cuenta pudo

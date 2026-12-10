@@ -93,6 +93,7 @@ export const establecimiento = sqliteTable(
     distrito: text('distrito'),
     complemento: text('complemento'),
     telefono: text('telefono'),
+    activo: integer('activo', { mode: 'boolean' }).notNull().default(true),
     creado: creado(),
   },
   (t) => [uniqueIndex('establecimiento_org_cod_uq').on(t.organizationId, t.codMh)],
@@ -110,6 +111,7 @@ export const puntoVenta = sqliteTable(
     /** Código asignado por el MH (P001…). */
     codMh: text('cod_mh').notNull(),
     codInterno: text('cod_interno'),
+    activo: integer('activo', { mode: 'boolean' }).notNull().default(true),
     creado: creado(),
   },
   (t) => [

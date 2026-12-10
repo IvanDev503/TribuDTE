@@ -1,0 +1,23 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "tribudte-worker",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-04",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "openfactura",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "../server/migrations"
+    }
+  ],
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "vars": {
+    "APP_URL": "http://localhost:3000",
+    "TRUSTED_ORIGINS": "http://localhost:3000,http://127.0.0.1:3000,http://127.0.0.1:8788",
+    "MAIL_PROVIDER": "dev",
+    "DEV_MAILBOX_URL": "http://localhost:3000/api/dev-mailbox",
+    "LIMITE_CLAVE_POR_MINUTO": "120"
+  }
+}

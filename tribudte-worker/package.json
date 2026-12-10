@@ -1,0 +1,17 @@
+{
+  "name": "tribudte-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node ./node_modules/wrangler/bin/wrangler.js dev --config wrangler.jsonc --port 8788",
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "server": "file:../server"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261112.1",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.160.1"
+  }
+}

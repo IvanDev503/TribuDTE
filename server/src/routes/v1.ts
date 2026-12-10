@@ -56,10 +56,15 @@ import {
 } from '../services/dte'
 import {
   actualizarEstablecimiento,
+  actualizarPuntoVenta,
   ambienteActivo,
+  cambiarEstadoEstablecimiento,
+  cambiarEstadoPuntoVenta,
   cargarCredencialesPrueba,
   crearEstablecimiento,
   crearPuntoVenta,
+  eliminarEstablecimiento,
+  eliminarPuntoVenta,
   guardarCredenciales,
   guardarEmisor,
   guardarResponsable,
@@ -178,8 +183,33 @@ export const v1 = new Hono<Entorno>()
   .put('/establecimientos/:id', validar('json', esquemaEstablecimiento), async (c) =>
     c.json(await actualizarEstablecimiento(c.var.ctx, c.req.param('id'), c.req.valid('json'))),
   )
+  .patch(
+    '/establecimientos/:id/estado',
+    validar('json', z.object({ activo: z.boolean() })),
+    async (c) =>
+      c.json(
+        await cambiarEstadoEstablecimiento(c.var.ctx, c.req.param('id'), c.req.valid('json').activo),
+      ),
+  )
+  .delete('/establecimientos/:id', async (c) =>
+    c.json(await eliminarEstablecimiento(c.var.ctx, c.req.param('id'))),
+  )
   .post('/puntos-venta', validar('json', esquemaPuntoVenta), async (c) =>
     c.json(await crearPuntoVenta(c.var.ctx, c.req.valid('json')), 201),
+  )
+  .put('/puntos-venta/:id', validar('json', esquemaPuntoVenta), async (c) =>
+    c.json(await actualizarPuntoVenta(c.var.ctx, c.req.param('id'), c.req.valid('json'))),
+  )
+  .patch(
+    '/puntos-venta/:id/estado',
+    validar('json', z.object({ activo: z.boolean() })),
+    async (c) =>
+      c.json(
+        await cambiarEstadoPuntoVenta(c.var.ctx, c.req.param('id'), c.req.valid('json').activo),
+      ),
+  )
+  .delete('/puntos-venta/:id', async (c) =>
+    c.json(await eliminarPuntoVenta(c.var.ctx, c.req.param('id'))),
   )
 
   // --- Clientes -----------------------------------------------------------
