@@ -1,8 +1,8 @@
-import { and, asc, eq, like, or } from 'drizzle-orm'
+import { and, asc, eq, isNotNull, like, or } from 'drizzle-orm'
 import type { esquemaCliente } from 'shared'
 import type { z } from 'zod'
 import { type Ctx, exigir } from '../contexto'
-import { cliente } from '../db'
+import { cliente, documento } from '../db'
 import { nuevoId } from '../lib/crypto'
 import { conflicto, noEncontrado } from '../lib/errors'
 import { registrar } from './auditoria'
@@ -28,7 +28,7 @@ export async function listarClientes(ctx: Ctx, opciones: { q?: string; limite?: 
   exigir(ctx, 'clientes:read')
   const q = opciones.q?.trim()
   const patron = q ? `%${q.replace(/[%_]/g, '')}%` : null
-  return ctx.db
+  const clientes = await ctx.db
     .select()
     .from(cliente)
     .where(
@@ -45,6 +45,12 @@ export async function listarClientes(ctx: Ctx, opciones: { q?: string; limite?: 
     )
     .orderBy(asc(cliente.nombre))
     .limit(Math.min(opciones.limite ?? 100, 500))
+  const usados = await ctx.db
+    .select({ clienteId: documento.clienteId })
+    .from(documento)
+    .where(and(eq(documento.organizationId, ctx.actor.organizationId), isNotNull(documento.clienteId)))
+  const idsUsados = new Set(usados.map((fila) => fila.clienteId).filter(Boolean))
+  return clientes.map((fila) => ({ ...fila, puedeEliminar: !idsUsados.has(fila.id) }))
 }
 
 export async function obtenerCliente(ctx: Ctx, id: string) {
@@ -89,6 +95,17 @@ export async function actualizarCliente(ctx: Ctx, id: string, datos: Datos) {
 export async function eliminarCliente(ctx: Ctx, id: string) {
   exigir(ctx, 'clientes:write')
   await obtenerCliente(ctx, id)
+  const [uso] = await ctx.db
+    .select({ id: documento.id })
+    .from(documento)
+    .where(and(eq(documento.organizationId, ctx.actor.organizationId), eq(documento.clienteId, id)))
+    .limit(1)
+  if (uso) {
+    throw conflicto(
+      'cliente_con_documentos',
+      'No se puede eliminar este cliente porque ya tiene documentos emitidos. Puedes actualizar sus datos, pero debe conservarse por trazabilidad fiscal.',
+    )
+  }
   await ctx.db.delete(cliente).where(propio(ctx, id))
   await registrar(ctx, 'cliente.eliminar', 'cliente', id)
   return { eliminado: true }
