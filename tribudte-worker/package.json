@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node ./node_modules/wrangler/bin/wrangler.js dev --config wrangler.jsonc --port 8788",
+    "seed:demo": "bun scripts/seed-demo.ts",
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
