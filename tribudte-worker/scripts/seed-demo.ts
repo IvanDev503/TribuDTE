@@ -1,6 +1,6 @@
 const API_URL = process.env.SEED_API_URL ?? 'http://127.0.0.1:8788'
 const PASSWORD = process.env.SEED_PASSWORD ?? 'Demo-TribuDTE-2026!'
-const WRANGLER = process.env.SEED_WRANGLER_PATH ?? 'C:/Users/sistemas/AppData/Local/npm-cache/_npx/3ff0d5ec0aa752e6/node_modules/wrangler/bin/wrangler.js'
+const WRANGLER = process.env.SEED_WRANGLER_PATH ?? 'node_modules/wrangler/bin/wrangler.js'
 
 type Company = {
   company: string; email: string; name: string; nit: string; nrc: string

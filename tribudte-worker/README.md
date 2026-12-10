@@ -46,6 +46,9 @@ $env:SEED_API_URL = "http://127.0.0.1:8788"
 bun run seed:demo
 ```
 
+Si Wrangler no está instalado en `node_modules`, define `SEED_WRANGLER_PATH` con la ruta a
+`wrangler/bin/wrangler.js` antes de ejecutar el seed.
+
 ## Correo en producción
 
 Usa una de estas opciones mediante variables de entorno:
